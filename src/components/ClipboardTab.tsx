@@ -15,7 +15,7 @@ export function ClipboardTab(props: {
   history: ClipboardItem[]
   isLoading: boolean
   loadFailed: boolean
-  onRetry: () => void
+  onRetry: () => Promise<void>
   isDark: boolean
   tertiaryOpacity: number
   secondaryOpacity: number
@@ -61,6 +61,7 @@ export function ClipboardTab(props: {
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const [focusedIndex, setFocusedIndex] = useState(0)
+  const [isRetrying, setIsRetrying] = useState(false)
 
   // Refs
   const historyItemRefs = useRef<(HTMLDivElement | null)[]>([])
@@ -177,20 +178,24 @@ export function ClipboardTab(props: {
     return () => globalThis.removeEventListener('keydown', handleKeyDown)
   }, [handleKeyDown])
 
+  const closeSearch = useCallback(() => {
+    setIsSearchVisible(false)
+    setSearchQuery('')
+    setTimeout(() => historyItemRefs.current[0]?.focus(), 0)
+  }, [])
+
   // Escape closes the search first, and the popup only when there is none. This
   // listens in the capture phase to run before the popup's own Escape handler.
   useEffect(() => {
     if (!isSearchVisible) return
-    const closeSearch = (e: KeyboardEvent) => {
+    const handleEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
-      setIsSearchVisible(false)
-      setSearchQuery('')
-      setTimeout(() => historyItemRefs.current[0]?.focus(), 0)
+      closeSearch()
     }
-    globalThis.addEventListener('keydown', closeSearch, true)
-    return () => globalThis.removeEventListener('keydown', closeSearch, true)
-  }, [isSearchVisible])
+    globalThis.addEventListener('keydown', handleEscape, true)
+    return () => globalThis.removeEventListener('keydown', handleEscape, true)
+  }, [isSearchVisible, closeSearch])
 
   // Focus search input when it becomes visible
   useEffect(() => {
@@ -369,10 +374,18 @@ export function ClipboardTab(props: {
       >
         <p>Could not load the clipboard history.</p>
         <button
-          onClick={onRetry}
+          autoFocus
+          aria-disabled={isRetrying}
+          onClick={async () => {
+            if (isRetrying) return
+            setIsRetrying(true)
+            pendingFocusRef.current = { id: '', index: 0 }
+            await onRetry()
+            setIsRetrying(false)
+          }}
           className="px-4 py-2 rounded-md font-medium bg-win11-bg-accent text-white hover:bg-win11-bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent focus-visible:ring-offset-2"
         >
-          Try again
+          {isRetrying ? 'Trying again…' : 'Try again'}
         </button>
       </div>
     )
@@ -430,10 +443,7 @@ export function ClipboardTab(props: {
               e.preventDefault()
               onPaste(item.id)
             }}
-            onClear={() => {
-              setSearchQuery('')
-              setIsSearchVisible(false)
-            }}
+            onClear={closeSearch}
           />
         </div>
       )}

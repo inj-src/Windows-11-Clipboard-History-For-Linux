@@ -117,7 +117,15 @@ export function usePickerKeyboard<T>({
   const handleTypeAhead = useCallback(
     (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      const target = e.target as HTMLElement
+      if (target.tagName === 'INPUT') return
+
+      // The grid handles this key itself except in its first row
+      if (e.key === 'ArrowUp' && containerRef.current?.contains(target)) {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        return
+      }
 
       let next: string
       if (e.key === 'Backspace' && query) next = query.slice(0, -1)
@@ -128,7 +136,7 @@ export function usePickerKeyboard<T>({
       onQueryChange(next)
       searchInputRef.current?.focus()
     },
-    [query, onQueryChange]
+    [query, onQueryChange, containerRef]
   )
 
   // Enter inserts the highlighted item. Space types a space, since queries like

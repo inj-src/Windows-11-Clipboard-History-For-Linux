@@ -12,6 +12,8 @@ export function useClipboardHistory() {
   const [error, setError] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const hasLoadedRef = useRef(false)
+  // A failed paste happens after the popup closed, so it is shown at the next opening
+  const showErrorOnOpenRef = useRef(false)
 
   // Fetch initial history
   const fetchHistory = useCallback(async () => {
@@ -103,6 +105,7 @@ export function useClipboardHistory() {
         // If paste failed due to item not found, refresh history
         // The backend already emits history-sync event, but we fetch as backup
         await fetchHistory()
+        showErrorOnOpenRef.current = true
         setError('Could not paste the item.')
       }
     },
@@ -170,6 +173,16 @@ export function useClipboardHistory() {
       unlistenSync?.()
     }
   }, [fetchHistory])
+
+  useEffect(() => {
+    const unlisten = listen('window-shown', () => {
+      if (!showErrorOnOpenRef.current) setError(null)
+      showErrorOnOpenRef.current = false
+    })
+    return () => {
+      unlisten.then((fn) => fn())
+    }
+  }, [])
 
   const dismissError = useCallback(() => setError(null), [])
 

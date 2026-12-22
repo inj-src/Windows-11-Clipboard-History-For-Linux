@@ -182,7 +182,15 @@ export const HistoryItem = forwardRef<HTMLDivElement, HistoryItemProps>(function
         className={clsx(
           'absolute right-1.5 bottom-1.5 flex items-center rounded-md',
           'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
-          isDark ? 'bg-win11-bg-card-hover' : 'bg-win11Light-bg-card-hover'
+          // Invisible buttons must not catch a tap meant for the item
+          'pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto',
+          isDark ? 'bg-win11-bg-card-hover' : 'bg-win11Light-bg-card-hover',
+          // Fade out one-line text that runs under the buttons
+          effectiveCompact && [
+            'before:absolute before:inset-y-0 before:right-full before:w-6',
+            'before:bg-linear-to-r before:from-transparent',
+            isDark ? 'before:to-win11-bg-card-hover' : 'before:to-win11Light-bg-card-hover',
+          ]
         )}
       >
         <HistorySmartActions

@@ -574,7 +574,7 @@ function SettingsApp() {
                           : 'text-gray-700'
                     )}
                   >
-                    {mode === 'system' ? 'System' : mode}
+                    {mode[0].toUpperCase() + mode.slice(1)}
                   </span>
                 </div>
 

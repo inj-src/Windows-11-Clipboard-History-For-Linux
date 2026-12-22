@@ -372,11 +372,15 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
 
       <div className="flex gap-3 justify-center">
         {!permissions?.uinput_accessible && (
-          <Button id="fix" onClick={handleFixPermissions} disabled={fixing}>
+          <Button id="fix" onClick={handleFixPermissions} disabled={fixing} primary>
             {fixing ? 'Fixing...' : 'Fix Now'}
           </Button>
         )}
-        <Button id="perm-continue" onClick={() => setStep(2)} primary>
+        <Button
+          id="perm-continue"
+          onClick={() => setStep(2)}
+          primary={permissions?.uinput_accessible}
+        >
           {permissions?.uinput_accessible ? 'Continue' : 'Skip'}
         </Button>
       </div>
