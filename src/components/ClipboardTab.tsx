@@ -292,6 +292,8 @@ export function ClipboardTab(props: {
         }
       }, 100)
     }
+    // Opening the popup on this tab from another one mounts it after 'window-shown'
+    focusFirstItem()
     const unlistenWindowShown = listen('window-shown', focusFirstItem)
     return () => {
       unlistenWindowShown.then((u) => u())
