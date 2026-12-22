@@ -22,6 +22,7 @@ use win11_clipboard_history_lib::focus_manager::{restore_focused_window, save_fo
 use win11_clipboard_history_lib::input_simulator::simulate_paste_keystroke;
 use win11_clipboard_history_lib::own_selection;
 use win11_clipboard_history_lib::permission_checker;
+use win11_clipboard_history_lib::portal_shortcuts;
 use win11_clipboard_history_lib::rendering_env;
 use win11_clipboard_history_lib::session::is_wayland;
 use win11_clipboard_history_lib::shortcut_setup;
@@ -1141,6 +1142,26 @@ fn main() {
             });
 
             start_clipboard_watcher(app_handle.clone(), clipboard_manager.clone());
+
+            // GNOME on Wayland: shortcuts that are allowed to focus the popup
+            {
+                let app_handle = app_handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    let result = portal_shortcuts::run(|action, token| {
+                        wayland_activation::store_token(token);
+                        match action {
+                            portal_shortcuts::Action::Toggle => WindowController::toggle(&app_handle),
+                            portal_shortcuts::Action::Emoji => {
+                                WindowController::toggle_with_tab(&app_handle, Some("emoji"))
+                            }
+                        }
+                    })
+                    .await;
+                    if let Err(e) = result {
+                        eprintln!("[Portal] Global shortcuts are unavailable: {}", e);
+                    }
+                });
+            }
 
             // Start theme change listener (D-Bus event-based, more efficient than polling)
             {

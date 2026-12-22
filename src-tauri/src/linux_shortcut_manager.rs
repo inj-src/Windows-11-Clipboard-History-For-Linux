@@ -530,6 +530,23 @@ impl GSettings {
     }
 }
 
+/// Removes this app's GNOME custom shortcuts. Returns whether there were any.
+pub fn remove_gnome_shortcuts() -> bool {
+    let settings = GSettings::new_gnome();
+    let registered = settings.get_list().unwrap_or_default();
+    let mut removed = false;
+    for shortcut in SHORTCUTS {
+        let path = format!("{}/{}/", settings.path_prefix, shortcut.id);
+        if registered.contains(&path) {
+            match settings.unregister(shortcut) {
+                Ok(()) => removed = true,
+                Err(e) => eprintln!("[Shortcuts] Could not remove {}: {}", shortcut.id, e),
+            }
+        }
+    }
+    removed
+}
+
 // Wrappers
 struct GnomeHandler;
 impl ShortcutHandler for GnomeHandler {

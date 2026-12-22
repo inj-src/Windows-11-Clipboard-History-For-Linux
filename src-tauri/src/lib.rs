@@ -11,6 +11,7 @@ pub mod input_simulator;
 pub mod own_selection;
 pub mod paste_sync;
 pub mod permission_checker;
+pub mod portal_shortcuts;
 pub mod rendering_env;
 pub mod session;
 pub mod shortcut_conflict_detector;
