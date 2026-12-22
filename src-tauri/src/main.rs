@@ -214,7 +214,10 @@ async fn paste_text(
     let _paste_guard = state.paste_gate.lock().await;
 
     // 0. Record usage if applicable
-    let keep_open_tab = if UserSettingsManager::new().load().keep_picker_open_after_insert {
+    let keep_open_tab = if UserSettingsManager::new()
+        .load()
+        .keep_picker_open_after_insert
+    {
         match item_type.as_deref() {
             Some("emoji") => {
                 state.emoji_manager.lock().record_usage(&text);
@@ -541,6 +544,11 @@ impl WindowController {
                 Self::position_and_show(&window, app);
             }
         }
+    }
+
+    pub fn is_visible(app: &AppHandle) -> bool {
+        app.get_webview_window("main")
+            .is_some_and(|window| window.is_visible().unwrap_or(false))
     }
 
     pub fn hide(app: &AppHandle) {
@@ -1192,12 +1200,27 @@ fn main() {
             {
                 let app_handle = app_handle.clone();
                 tauri::async_runtime::spawn(async move {
-                    let result = portal_shortcuts::run(|action, token| {
-                        wayland_activation::store_token(token);
-                        match action {
-                            portal_shortcuts::Action::Toggle => WindowController::toggle(&app_handle),
-                            portal_shortcuts::Action::Emoji => {
-                                WindowController::toggle_with_tab(&app_handle, Some("emoji"))
+                    use portal_shortcuts::{Action, Event};
+                    // Closing waits for the key's release: an app that gets the
+                    // focus back while the key is held types it.
+                    let mut close_on_release = false;
+                    let result = portal_shortcuts::run(|event| match event {
+                        Event::Pressed(Action::Toggle, _)
+                            if WindowController::is_visible(&app_handle) =>
+                        {
+                            close_on_release = true;
+                        }
+                        Event::Pressed(action, token) => {
+                            wayland_activation::store_token(token);
+                            let tab = match action {
+                                Action::Toggle => "clipboard",
+                                Action::Emoji => "emoji",
+                            };
+                            WindowController::toggle_with_tab(&app_handle, Some(tab));
+                        }
+                        Event::Released(_) => {
+                            if std::mem::take(&mut close_on_release) {
+                                WindowController::hide(&app_handle);
                             }
                         }
                     })

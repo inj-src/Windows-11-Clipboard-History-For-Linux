@@ -10,7 +10,7 @@ use crate::linux_shortcut_manager;
 use crate::session;
 use futures_lite::StreamExt;
 use std::collections::HashMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use zbus::message::Type;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 use zbus::{Connection, MatchRule, MessageStream, Proxy};
@@ -23,12 +23,42 @@ const SHORTCUTS: &str = "org.freedesktop.portal.GlobalShortcuts";
 /// Lets GNOME release the old custom shortcuts' keys before they are bound again.
 const KEY_RELEASE_DELAY: Duration = Duration::from_millis(500);
 
+/// While a shortcut is held, GNOME activates it again at the keyboard's repeat
+/// rate. Presses closer together than this, without a release, are repeats.
+const REPEAT_WINDOW: Duration = Duration::from_secs(1);
+
 type Options<'a> = HashMap<&'a str, Value<'a>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Toggle,
     Emoji,
+}
+
+#[derive(Debug)]
+pub enum Event {
+    /// The shortcut was pressed. Carries the token that lets a window take focus.
+    Pressed(Action, Option<String>),
+    Released(Action),
+}
+
+/// Tells new presses from the repeats of a held shortcut.
+#[derive(Default)]
+struct HeldKey(Option<(Action, Instant)>);
+
+impl HeldKey {
+    /// Returns whether this is a new press.
+    fn press(&mut self, action: Action, now: Instant) -> bool {
+        let repeated = self
+            .0
+            .is_some_and(|(held, last)| held == action && now.duration_since(last) < REPEAT_WINDOW);
+        self.0 = Some((action, now));
+        !repeated
+    }
+
+    fn release(&mut self) {
+        self.0 = None;
+    }
 }
 
 const BINDINGS: &[(&str, Action, &str, &str)] = &[
@@ -61,21 +91,20 @@ fn is_gnome() -> bool {
         .any(|name| name.eq_ignore_ascii_case("gnome"))
 }
 
-/// Binds the shortcuts and calls `on_activated` with the action and activation
-/// token of every key press. Does nothing outside GNOME on Wayland. Returns when
-/// the shortcuts were not approved or the portal cannot be used.
-pub async fn run(on_activated: impl Fn(Action, Option<String>)) -> zbus::Result<()> {
+/// Binds the shortcuts and calls `on_event` for every press and release. Does
+/// nothing outside GNOME on Wayland. Returns when the shortcuts were not approved
+/// or the portal cannot be used.
+pub async fn run(mut on_event: impl FnMut(Event)) -> zbus::Result<()> {
     if !session::is_wayland() || !is_gnome() {
         return Ok(());
     }
 
     let connection = Connection::session().await?;
-    let mut activations = MessageStream::for_match_rule(
+    let mut key_events = MessageStream::for_match_rule(
         MatchRule::builder()
             .msg_type(Type::Signal)
             .sender(PORTAL)?
             .interface(SHORTCUTS)?
-            .member("Activated")?
             .build(),
         &connection,
         None,
@@ -119,10 +148,17 @@ pub async fn run(on_activated: impl Fn(Action, Option<String>)) -> zbus::Result<
     }
     println!("[Portal] Global shortcuts are active");
 
+    let mut held = HeldKey::default();
     loop {
         tokio::select! {
-            Some(message) = activations.next() => {
+            Some(message) = key_events.next() => {
                 let message = message?;
+                let header = message.header();
+                let pressed = match header.member().map(|member| member.as_str()) {
+                    Some("Activated") => true,
+                    Some("Deactivated") => false,
+                    _ => continue,
+                };
                 let body = message.body();
                 let (_, id, _, options): (
                     ObjectPath<'_>,
@@ -130,12 +166,18 @@ pub async fn run(on_activated: impl Fn(Action, Option<String>)) -> zbus::Result<
                     u64,
                     HashMap<String, OwnedValue>,
                 ) = body.deserialize()?;
-                if let Some(action) = action_for(&id) {
+                let Some(action) = action_for(&id) else {
+                    continue;
+                };
+                if !pressed {
+                    held.release();
+                    on_event(Event::Released(action));
+                } else if held.press(action, Instant::now()) {
                     let token = options
                         .get("activation_token")
                         .and_then(|token| <&str>::try_from(token).ok())
                         .map(str::to_owned);
-                    on_activated(action, token);
+                    on_event(Event::Pressed(action, token));
                 }
             }
             Some(message) = portal_restarts.next() => {
@@ -263,5 +305,21 @@ mod tests {
         assert_eq!(action_for("toggle-alt"), Some(Action::Toggle));
         assert_eq!(action_for("emoji"), Some(Action::Emoji));
         assert_eq!(action_for("unknown"), None);
+    }
+
+    #[test]
+    fn repeats_of_a_held_shortcut_are_ignored() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut held = HeldKey::default();
+        assert!(held.press(Action::Toggle, at(0)));
+        assert!(!held.press(Action::Toggle, at(500)));
+        assert!(!held.press(Action::Toggle, at(1400)));
+        assert!(held.press(Action::Emoji, at(1430)));
+
+        held.release();
+        assert!(held.press(Action::Emoji, at(1500)));
+        // A lost release must not disable the shortcut.
+        assert!(held.press(Action::Emoji, at(2600)));
     }
 }
