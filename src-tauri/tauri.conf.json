@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "win11-clipboard-history",
-  "version": "0.7.1+gnome2",
+  "version": "0.7.1+gnome3",
   "identifier": "dev.gustavosett.clipboard-history",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -101,6 +101,8 @@
           "/usr/bin/win11-clipboard-history": "bundle/linux/wrapper.sh",
           "/etc/udev/rules.d/99-win11-clipboard-input.rules": "bundle/linux/99-win11-clipboard-input.rules",
           "/usr/share/applications/win11-clipboard-history.desktop": "bundle/linux/win11-clipboard-history.desktop",
+          "/usr/share/gnome-shell/extensions/clipboard-popup@inj-src.github.io/metadata.json": "bundle/linux/gnome-extension/metadata.json",
+          "/usr/share/gnome-shell/extensions/clipboard-popup@inj-src.github.io/extension.js": "bundle/linux/gnome-extension/extension.js",
           "/usr/share/icons/hicolor/128x128/apps/win11-clipboard-history.png": "icons/128x128.png",
           "/usr/share/icons/hicolor/256x256/apps/win11-clipboard-history.png": "icons/icon.png",
           "/usr/share/icons/hicolor/scalable/apps/win11-clipboard-history.svg": "icons/icon.svg"

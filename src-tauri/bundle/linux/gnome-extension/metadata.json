@@ -1,0 +1,7 @@
+{
+  "uuid": "clipboard-popup@inj-src.github.io",
+  "name": "Clipboard History Popup",
+  "description": "Keeps the Clipboard History popup out of the dock and the window switcher.",
+  "url": "https://github.com/inj-src/Windows-11-Clipboard-History-For-Linux",
+  "shell-version": ["49", "50"]
+}
