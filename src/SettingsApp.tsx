@@ -168,7 +168,7 @@ function KeyboardShortcutsSection({ isDark }: KeyboardShortcutsSectionProps) {
           </div>
           <h2 className="text-base font-semibold">Keyboard Shortcuts</h2>
         </div>
-        <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-500')}>
+        <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
           Register the application shortcuts in your desktop environment
         </p>
       </div>
@@ -198,7 +198,7 @@ function KeyboardShortcutsSection({ isDark }: KeyboardShortcutsSectionProps) {
                 {keys}
               </span>
               <span
-                className={clsx('text-xs font-sans', isDark ? 'text-gray-400' : 'text-gray-500')}
+                className={clsx('text-xs font-sans', isDark ? 'text-gray-400' : 'text-gray-600')}
               >
                 {desc}
               </span>
@@ -206,7 +206,7 @@ function KeyboardShortcutsSection({ isDark }: KeyboardShortcutsSectionProps) {
           ))}
         </div>
 
-        <p className={clsx('text-xs leading-relaxed', isDark ? 'text-gray-500' : 'text-gray-400')}>
+        <p className={clsx('text-xs leading-relaxed', isDark ? 'text-gray-400' : 'text-gray-600')}>
           Shortcuts are only registered when you explicitly request it. If you removed a shortcut
           from your system settings and it was re-added, use this button to re-register only the
           ones you want.
@@ -272,7 +272,7 @@ function KeyboardShortcutsSection({ isDark }: KeyboardShortcutsSectionProps) {
               >
                 <path d="M12 5v14M5 12h14" />
               </svg>
-              Register Shortkeys in System
+              Register Shortcuts in System
             </>
           )}
         </button>
@@ -483,7 +483,7 @@ function SettingsApp() {
       >
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Personalization</h1>
-          <p className={clsx('text-sm mt-1', isDark ? 'text-gray-400' : 'text-gray-500')}>
+          <p className={clsx('text-sm mt-1', isDark ? 'text-gray-400' : 'text-gray-600')}>
             Customize the look and feel of your clipboard history
           </p>
         </div>
@@ -603,7 +603,7 @@ function SettingsApp() {
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-sm font-medium">Dynamic Tray Icon</div>
-                <div className={clsx('text-xs mt-0.5', isDark ? 'text-gray-400' : 'text-gray-500')}>
+                <div className={clsx('text-xs mt-0.5', isDark ? 'text-gray-400' : 'text-gray-600')}>
                   Adapt tray icon color to system theme.
                 </div>
               </div>
@@ -611,6 +611,7 @@ function SettingsApp() {
                 checked={settings.enable_dynamic_tray_icon}
                 onChange={() => handleToggle('enable_dynamic_tray_icon')}
                 isDark={isDark}
+                label="Dynamic Tray Icon"
               />
             </div>
           </div>
@@ -644,7 +645,7 @@ function SettingsApp() {
             </div>
             <div>
               <h2 className="text-base font-semibold">Auto-delete History</h2>
-              <p className={clsx('text-xs mt-0.5', isDark ? 'text-gray-400' : 'text-gray-500')}>
+              <p className={clsx('text-xs mt-0.5', isDark ? 'text-gray-400' : 'text-gray-600')}>
                 Automatically clear old clipboard items (except pinned)
               </p>
             </div>
@@ -652,9 +653,12 @@ function SettingsApp() {
 
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1 flex flex-col gap-2">
-              <label className="text-xs font-medium opacity-60 ml-1">Time value</label>
+              <label htmlFor="auto-delete-value" className="text-xs font-medium ml-1">
+                Time value
+              </label>
               <div className="relative">
                 <input
+                  id="auto-delete-value"
                   type="number"
                   min="0"
                   value={settings.auto_delete_interval || ''}
@@ -671,12 +675,15 @@ function SettingsApp() {
             </div>
 
             <div className="flex-1 flex flex-col gap-2">
-              <label className="text-xs font-medium opacity-60 ml-1">Time unit</label>
-              <div className="flex gap-2">
+              <span id="auto-delete-unit" className="text-xs font-medium ml-1">
+                Time unit
+              </span>
+              <div role="group" aria-labelledby="auto-delete-unit" className="flex gap-2">
                 {(['minutes', 'hours', 'days', 'weeks'] as const).map((unit) => (
                   <button
                     key={unit}
                     onClick={() => handleAutoDeleteUnitChange(unit)}
+                    aria-pressed={settings.auto_delete_unit === unit}
                     className={clsx(
                       'flex-1 py-2.5 rounded-lg border transition-all text-xs font-semibold capitalize',
                       settings.auto_delete_unit === unit
@@ -694,13 +701,13 @@ function SettingsApp() {
           </div>
 
           <div className="mt-4 p-3 rounded-lg bg-win11-bg-accent/5 border border-win11-bg-accent/10">
-            <p className="text-[11px] leading-relaxed opacity-70">
+            <p className="text-xs leading-relaxed">
               {settings.auto_delete_interval === 0 ? (
                 <span className="font-medium">Auto-delete is currently disabled.</span>
               ) : (
                 <>
                   Clipboard history items will be deleted after{' '}
-                  <span className="font-bold text-win11-bg-accent">
+                  <span className="font-bold">
                     {settings.auto_delete_interval} {settings.auto_delete_unit}
                   </span>
                   . Pinned items are never deleted.
@@ -720,7 +727,7 @@ function SettingsApp() {
         >
           <div className="p-6 border-b border-inherit">
             <h2 className="text-base font-semibold mb-1">Window Transparency</h2>
-            <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-500')}>
+            <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
               Control the backdrop opacity intensity
             </p>
           </div>
@@ -749,12 +756,7 @@ function SettingsApp() {
               </svg>
               <div>
                 <p className="font-medium text-xs">{renderingEnv.reason}</p>
-                <p
-                  className={clsx(
-                    'text-[11px] mt-1',
-                    isDark ? 'text-yellow-400/70' : 'text-yellow-700'
-                  )}
-                >
+                <p className={clsx('text-xs mt-1', isDark ? 'text-yellow-400' : 'text-yellow-700')}>
                   Transparency and rounded window corners have been automatically disabled to
                   prevent rendering artefacts.
                 </p>
@@ -844,7 +846,7 @@ function SettingsApp() {
         >
           <div className="p-6 border-b border-inherit">
             <h2 className="text-base font-semibold mb-1">UI Scale</h2>
-            <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-500')}>
+            <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
               Adjust the clipboard window size for your display
             </p>
           </div>
@@ -879,7 +881,7 @@ function SettingsApp() {
                 onTouchEnd={commitOpacityChange}
                 className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700 accent-win11-bg-accent"
               />
-              <p className={clsx('text-xs', isDark ? 'text-gray-500' : 'text-gray-400')}>
+              <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
                 This setting only affects the clipboard popup, not this settings window
               </p>
             </div>
@@ -895,7 +897,7 @@ function SettingsApp() {
         >
           <div className="p-6 border-b border-inherit">
             <h2 className="text-base font-semibold mb-1">History Settings</h2>
-            <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-500')}>
+            <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
               Configure clipboard history behavior
             </p>
           </div>
@@ -906,7 +908,7 @@ function SettingsApp() {
                 <label htmlFor="max-history" className="text-sm font-medium">
                   Maximum History Size
                 </label>
-                <p className={clsx('text-xs mt-0.5', isDark ? 'text-gray-400' : 'text-gray-500')}>
+                <p className={clsx('text-xs mt-0.5', isDark ? 'text-gray-400' : 'text-gray-600')}>
                   Number of clipboard items to keep ({MIN_HISTORY_SIZE} -{' '}
                   {MAX_HISTORY_SIZE.toLocaleString()})
                 </p>
@@ -947,7 +949,7 @@ function SettingsApp() {
         >
           <div className="p-6 border-b border-inherit">
             <h2 className="text-base font-semibold mb-1">Custom Kaomoji</h2>
-            <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-500')}>
+            <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
               Add your own personal kaomojis to the collection
             </p>
           </div>
@@ -960,6 +962,7 @@ function SettingsApp() {
                 value={newKaomoji}
                 onChange={(e) => setNewKaomoji(e.target.value)}
                 placeholder="( ˘ ³˘)♥"
+                aria-label="New kaomoji"
                 className={clsx(
                   'flex-1 px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-win11-bg-accent/50 transition-all',
                   isDark
@@ -996,8 +999,9 @@ function SettingsApp() {
                     </span>
                     <button
                       onClick={() => removeCustomKaomojiAt(idx)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-red-500 hover:bg-red-500/10 rounded transition-all"
+                      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 text-red-500 hover:bg-red-500/10 rounded transition-all"
                       title="Delete"
+                      aria-label={`Delete ${item.text}`}
                     >
                       <svg
                         width="14"
@@ -1019,8 +1023,8 @@ function SettingsApp() {
             ) : (
               <div
                 className={clsx(
-                  'text-center py-4 text-sm italic opacity-60',
-                  isDark ? 'text-gray-500' : 'text-gray-400'
+                  'text-center py-4 text-sm italic',
+                  isDark ? 'text-gray-400' : 'text-gray-600'
                 )}
               >
                 No custom kaomojis yet

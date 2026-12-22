@@ -1,6 +1,6 @@
-import { clsx } from 'clsx'
 import { ExternalLink, Mail } from 'lucide-react'
 import type { SmartAction } from '../services/smartActionService'
+import { itemActionClasses } from './HistoryItem/_HistoryItemUtils'
 
 export function HistorySmartActions({
   linkAction,
@@ -15,21 +15,14 @@ export function HistorySmartActions({
 }) {
   if (!linkAction && !emailAction) return null
 
-  const buttonClasses = (isDark: boolean) =>
-    clsx(
-      'p-1.5 rounded-md transition-colors',
-      isDark
-        ? 'text-win11-text-tertiary hover:bg-win11-bg-tertiary'
-        : 'text-win11Light-text-secondary hover:bg-win11Light-bg-tertiary'
-    )
-
   return (
     <>
       {linkAction && (
         <button
           onClick={(e) => onActionClick(e, linkAction)}
-          className={buttonClasses(isDark)}
-          title="Open Link"
+          className={itemActionClasses(isDark)}
+          title="Open link"
+          aria-label="Open link"
           tabIndex={-1}
         >
           <ExternalLink className="w-4 h-4" />
@@ -38,8 +31,9 @@ export function HistorySmartActions({
       {emailAction && (
         <button
           onClick={(e) => onActionClick(e, emailAction)}
-          className={buttonClasses(isDark)}
-          title="Compose Email"
+          className={itemActionClasses(isDark)}
+          title="Write email"
+          aria-label="Write email"
           tabIndex={-1}
         >
           <Mail className="w-4 h-4" />

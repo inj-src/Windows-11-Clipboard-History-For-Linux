@@ -87,6 +87,9 @@ pub fn resolve_conflicts() -> Result<Vec<String>, String> {
 /// This calls the existing linux_shortcut_manager
 #[tauri::command]
 pub fn register_de_shortcut() -> Result<String, String> {
+    if crate::portal_shortcuts::is_active() {
+        return Ok("The shortcuts are already active through the desktop portal.".to_string());
+    }
     {
         // Run in a separate thread but wait for completion to avoid race conditions
         let (tx, rx) = std::sync::mpsc::channel();

@@ -26,7 +26,7 @@ export function DragHandle({ isDark }: DragHandleProps) {
   return (
     <div
       data-tauri-drag-region
-      className="relative w-full flex justify-center pt-4 pb-1 cursor-grab active:cursor-grabbing select-none"
+      className="relative w-full flex justify-center pt-2 pb-1 cursor-grab active:cursor-grabbing select-none"
       onMouseDown={handleMouseDown}
     >
       <div
@@ -41,9 +41,13 @@ export function DragHandle({ isDark }: DragHandleProps) {
         onClick={handleClose}
         onMouseDown={(e) => e.stopPropagation()}
         className={clsx(
-          'absolute right-4 top-1/2 -translate-y-1/2 p-1 pt-5 rounded-md cursor-pointer z-10',
-          isDark ? 'text-white/50' : 'text-black/50'
+          'absolute right-3 top-5 p-1.5 rounded-md cursor-pointer z-10',
+          isDark
+            ? 'text-win11-text-tertiary hover:text-win11-text-primary'
+            : 'text-win11Light-text-secondary hover:text-win11Light-text-primary'
         )}
+        title="Close"
+        aria-label="Close"
         tabIndex={-1}
       >
         <X className="w-5 h-5" />

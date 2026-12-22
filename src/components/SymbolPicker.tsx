@@ -11,6 +11,7 @@ import { PickerLayout } from './common/PickerLayout'
 import { CategoryStrip } from './common/CategoryStrip'
 import { useResponsiveGrid } from '../hooks/useResponsiveGrid'
 import { useKeyboardNavigation } from '../hooks/useKeyboardNavigation'
+import { usePickerKeyboard } from '../hooks/usePickerKeyboard'
 
 /** Size of each symbol cell */
 const CELL_SIZE = 40
@@ -214,116 +215,133 @@ export function SymbolPicker({ isDark, opacity }: SymbolPickerProps) {
     dataAttributeName: 'data-recent-index',
   })
 
-  return (
-    <PickerLayout
-      header={
-        <SearchBar
-          value={searchQuery}
-          onChange={handleSearchChange}
-          placeholder="Search symbols..."
-          isDark={isDark}
-          opacity={opacity}
-        />
-      }
-      subHeader={
-        <>
-          {/* Recent symbols */}
-          {!searchQuery && !selectedCategory && recentSymbols.length > 0 && (
-            <div className="px-3 pb-2 flex-shrink-0">
-              <div className="mb-1.5">
-                <SectionHeader icon={<Clock size={12} />} label="Recently used" />
-              </div>
-              <div ref={recentGridRef} className="flex flex-wrap gap-1">
-                {recentSymbols.slice(0, 16).map((symbol, index) => (
-                  <div key={`recent-${symbol.char}-${index}`} className="w-8 h-8">
-                    <SymbolCell
-                      symbol={symbol}
-                      onSelect={handleSelect}
-                      onHover={setHoveredSymbol}
-                      tabIndex={index === recentFocusedIndex ? 0 : -1}
-                      data-main-index={index}
-                      data-recent-index={index}
-                      onKeyDown={(e) => handleRecentKeyDown(e, index)}
-                      onItemFocus={() => setRecentFocusedIndex(index)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+  const { searchInputRef, handleTypeAhead, handleSearchKeyDown } = usePickerKeyboard({
+    items: filteredSymbols,
+    query: searchQuery,
+    onQueryChange: handleSearchChange,
+    onSelect: handleSelect,
+    focusedIndex: mainFocusedIndex,
+    setFocusedIndex: setMainFocusedIndex,
+    columnCount,
+    containerRef: mainGridContainerRef,
+    dataAttributeName: 'data-main-index',
+    gridRef,
+    isReady: dimensions.width > 0 && dimensions.height > 0,
+  })
 
-          {/* Categories */}
-          {!searchQuery && (
-            <CategoryStrip
-              categories={categories}
-              selectedCategory={selectedCategory}
-              onSelectCategory={handleCategorySelect}
-              focusedIndex={categoryFocusedIndex}
-              setFocusedIndex={setCategoryFocusedIndex}
-              isDark={isDark}
-              opacity={opacity}
-            />
-          )}
-        </>
-      }
-      footer={
-        hoveredSymbol ? (
+  return (
+    <div className="h-full" onKeyDown={handleTypeAhead}>
+      <PickerLayout
+        header={
+          <SearchBar
+            ref={searchInputRef}
+            onKeyDown={handleSearchKeyDown}
+            value={searchQuery}
+            onChange={handleSearchChange}
+            placeholder="Search symbols..."
+            isDark={isDark}
+            opacity={opacity}
+          />
+        }
+        subHeader={
           <>
-            <span className="text-xl">{hoveredSymbol.char}</span>
-            <span className="text-xs dark:text-win11-text-secondary text-win11Light-text-secondary truncate">
-              {hoveredSymbol.name}
-            </span>
-          </>
-        ) : (
-          <span className="text-xs dark:text-win11-text-tertiary text-win11Light-text-secondary">
-            Click to paste symbol
-          </span>
-        )
-      }
-    >
-      {/* Symbol grid */}
-      <div ref={containerRef} className="h-full w-full">
-        {filteredSymbols.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full py-8">
-            <p className="text-sm dark:text-win11-text-secondary text-win11Light-text-secondary">
-              No symbols found
-            </p>
-          </div>
-        ) : (
-          dimensions.width > 0 &&
-          dimensions.height > 0 && (
-            <div
-              ref={mainGridContainerRef}
-              role="grid"
-              aria-label="Symbol grid"
-              style={{ height: dimensions.height }}
-            >
-              <Grid<SymbolGridData>
-                gridRef={gridRef}
-                columnCount={columnCount}
-                columnWidth={columnWidth}
-                rowCount={rowCount}
-                rowHeight={CELL_SIZE}
-                defaultHeight={dimensions.height}
-                defaultWidth={dimensions.width}
-                className="scrollbar-win11"
-                style={{ overflowX: 'hidden', overflowY: 'scroll' }}
-                cellProps={{
-                  symbols: filteredSymbols,
-                  onSelect: handleSelect,
-                  onHover: setHoveredSymbol,
-                  focusedIndex: mainFocusedIndex,
-                  onKeyDown: handleMainGridKeyDown,
-                  onItemFocus: setMainFocusedIndex,
-                  columnCount,
-                  columnWidth,
-                }}
-                cellComponent={SymbolGridCell}
+            {/* Recent symbols */}
+            {!searchQuery && !selectedCategory && recentSymbols.length > 0 && (
+              <div className="px-3 pb-2 flex-shrink-0">
+                <div className="mb-1.5">
+                  <SectionHeader icon={<Clock size={12} />} label="Recently used" />
+                </div>
+                <div ref={recentGridRef} className="flex flex-wrap gap-1">
+                  {recentSymbols.slice(0, 16).map((symbol, index) => (
+                    <div key={`recent-${symbol.char}-${index}`} className="w-8 h-8">
+                      <SymbolCell
+                        symbol={symbol}
+                        onSelect={handleSelect}
+                        onHover={setHoveredSymbol}
+                        tabIndex={index === recentFocusedIndex ? 0 : -1}
+                        data-recent-index={index}
+                        onKeyDown={(e) => handleRecentKeyDown(e, index)}
+                        onItemFocus={() => setRecentFocusedIndex(index)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Categories */}
+            {!searchQuery && (
+              <CategoryStrip
+                categories={categories}
+                selectedCategory={selectedCategory}
+                onSelectCategory={handleCategorySelect}
+                focusedIndex={categoryFocusedIndex}
+                setFocusedIndex={setCategoryFocusedIndex}
+                isDark={isDark}
+                opacity={opacity}
               />
-            </div>
+            )}
+          </>
+        }
+        footer={
+          hoveredSymbol ? (
+            <>
+              <span className="text-xl">{hoveredSymbol.char}</span>
+              <span className="text-xs dark:text-win11-text-secondary text-win11Light-text-secondary truncate">
+                {hoveredSymbol.name}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs dark:text-win11-text-tertiary text-win11Light-text-secondary">
+              Press Enter to insert
+            </span>
           )
-        )}
-      </div>
-    </PickerLayout>
+        }
+      >
+        {/* Symbol grid */}
+        <div ref={containerRef} className="h-full w-full">
+          {filteredSymbols.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full py-8">
+              <p className="text-sm dark:text-win11-text-secondary text-win11Light-text-secondary">
+                No symbols found
+              </p>
+            </div>
+          ) : (
+            dimensions.width > 0 &&
+            dimensions.height > 0 && (
+              <div
+                ref={mainGridContainerRef}
+                role="grid"
+                aria-label="Symbol grid"
+                style={{ height: dimensions.height }}
+              >
+                <Grid<SymbolGridData>
+                  gridRef={gridRef}
+                  columnCount={columnCount}
+                  columnWidth={columnWidth}
+                  rowCount={rowCount}
+                  rowHeight={CELL_SIZE}
+                  defaultHeight={dimensions.height}
+                  defaultWidth={dimensions.width}
+                  className="scrollbar-win11"
+                  style={{ overflowX: 'hidden', overflowY: 'scroll' }}
+                  cellProps={{
+                    symbols: filteredSymbols,
+                    onSelect: handleSelect,
+                    onHover: setHoveredSymbol,
+                    focusedIndex: mainFocusedIndex,
+                    onKeyDown: handleMainGridKeyDown,
+                    onItemFocus: setMainFocusedIndex,
+                    columnCount,
+                    columnWidth,
+                  }}
+                  cellComponent={SymbolGridCell}
+                />
+              </div>
+            )
+          )}
+        </div>
+      </PickerLayout>
+    </div>
   )
 }

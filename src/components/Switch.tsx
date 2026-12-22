@@ -4,17 +4,23 @@ export function Switch({
   checked,
   onChange,
   isDark,
+  label,
 }: {
   checked: boolean
   onChange: (v: boolean) => void
   isDark: boolean
+  label: string
 }) {
   return (
     <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
       onClick={() => onChange(!checked)}
       className={clsx(
         'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-win11-bg-accent focus:ring-offset-2',
-        checked ? 'bg-win11-bg-accent' : isDark ? 'bg-white/10' : 'bg-gray-300',
+        checked ? 'bg-win11-bg-accent' : isDark ? 'bg-white/20' : 'bg-gray-300',
         isDark ? 'focus:ring-offset-gray-900' : 'focus:ring-offset-white'
       )}
     >

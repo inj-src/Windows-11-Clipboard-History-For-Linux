@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, UnlistenFn } from '@tauri-apps/api/event'
 import type { ClipboardItem } from '../types/clipboard'
@@ -10,16 +10,21 @@ export function useClipboardHistory() {
   const [history, setHistory] = useState<ClipboardItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const hasLoadedRef = useRef(false)
 
   // Fetch initial history
   const fetchHistory = useCallback(async () => {
     try {
-      setIsLoading(true)
       const items = await invoke<ClipboardItem[]>('get_history')
+      hasLoadedRef.current = true
       setHistory(items)
       setError(null)
+      setLoadFailed(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch history')
+      console.error('[useClipboardHistory] Failed to load history:', err)
+      if (hasLoadedRef.current) setError('Could not refresh the history.')
+      else setLoadFailed(true)
     } finally {
       setIsLoading(false)
     }
@@ -29,9 +34,11 @@ export function useClipboardHistory() {
   const clearHistory = useCallback(async () => {
     try {
       await invoke('clear_history')
+      setError(null)
       setHistory((prev) => prev.filter((item) => item.pinned))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to clear history')
+      console.error('[useClipboardHistory] Failed to clear history:', err)
+      setError('Could not clear the history.')
     }
   }, [])
 
@@ -39,9 +46,11 @@ export function useClipboardHistory() {
   const deleteItem = useCallback(async (id: string) => {
     try {
       await invoke('delete_item', { id })
+      setError(null)
       setHistory((prev) => prev.filter((item) => item.id !== id))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete item')
+      console.error('[useClipboardHistory] Failed to delete item:', err)
+      setError('Could not delete the item.')
     }
   }, [])
 
@@ -75,9 +84,9 @@ export function useClipboardHistory() {
           await fetchHistory()
         }
       } catch (err) {
-        console.warn('[useClipboardHistory] Toggle pin failed, refreshing history')
+        console.warn('[useClipboardHistory] Toggle pin failed, refreshing history:', err)
         await fetchHistory()
-        setError(err instanceof Error ? err.message : 'Failed to toggle pin')
+        setError('Could not change the pin.')
       }
     },
     [fetchHistory]
@@ -94,7 +103,7 @@ export function useClipboardHistory() {
         // If paste failed due to item not found, refresh history
         // The backend already emits history-sync event, but we fetch as backup
         await fetchHistory()
-        setError(errorMessage)
+        setError('Could not paste the item.')
       }
     },
     [fetchHistory]
@@ -141,7 +150,9 @@ export function useClipboardHistory() {
 
       const uSync = await listen<ClipboardItem[]>('history-sync', async (event) => {
         console.log('[useClipboardHistory] history-sync event received')
+        hasLoadedRef.current = true
         setHistory(event.payload)
+        setLoadFailed(false)
       })
       if (!isMounted) {
         uSync()
@@ -160,10 +171,14 @@ export function useClipboardHistory() {
     }
   }, [fetchHistory])
 
+  const dismissError = useCallback(() => setError(null), [])
+
   return {
     history,
     isLoading,
     error,
+    dismissError,
+    loadFailed,
     fetchHistory,
     clearHistory,
     deleteItem,

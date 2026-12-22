@@ -85,17 +85,23 @@ export const TabBar = forwardRef<TabBarRef, TabBarProps>(function TabBar(
             ref={(el) => {
               tabRefs.current[index] = el
             }}
-            onClick={() => onTabChange(tab.id)}
+            onClick={(e) => {
+              // After a mouse click the focus belongs in the tab's content
+              if (e.detail > 0) e.currentTarget.blur()
+              onTabChange(tab.id)
+            }}
             onKeyDown={(e) => handleKeyDown(e, index)}
             onMouseEnter={() => setHoveredTab(tab.id)}
             onMouseLeave={() => setHoveredTab(null)}
             role="tab"
+            aria-label={tab.label}
+            title={tab.label}
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
             className={clsx(
               'no-drag',
               'flex items-center justify-center gap-2 px-4 py-2 rounded-md',
-              'text-sm font-medium transition-all duration-150',
+              'text-sm font-medium transition-colors duration-150',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent',
               isActive
                 ? [isDark ? 'text-win11-text-primary' : 'text-win11Light-text-primary']
@@ -107,7 +113,7 @@ export const TabBar = forwardRef<TabBarRef, TabBarProps>(function TabBar(
                 : undefined
             }
           >
-            <Icon className="w-4 h-4" />
+            <Icon className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">{tab.label}</span>
           </button>
         )

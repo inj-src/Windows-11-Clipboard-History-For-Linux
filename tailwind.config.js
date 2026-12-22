@@ -17,12 +17,12 @@ export default {
           'bg-card': '#2d2d2d',
           'bg-card-hover': '#3d3d3d',
           'bg-accent': '#0078d4',
-          'bg-accent-hover': '#1a86d9',
+          'bg-accent-hover': '#106ebe',
           
           // Text
           'text-primary': '#ffffff',
           'text-secondary': '#c5c5c5',
-          'text-tertiary': '#9e9e9e',
+          'text-tertiary': '#a6a6a6',
           'text-disabled': '#6e6e6e',
           
           // Borders
@@ -48,9 +48,18 @@ export default {
           'bg-card-hover': '#f5f5f5',
           'text-primary': '#1a1a1a',
           'text-secondary': '#5c5c5c',
+          'text-tertiary': '#666666',
+          'text-disabled': '#8a8a8a',
           'border': '#e5e5e5',
+          'border-subtle': '#ededed',
           'acrylic-bg': 'rgba(243, 243, 243, 0.85)',
         }
+      },
+      // The root font size is 14px, which would shrink these to 10.5 and 12.25px
+      fontSize: {
+        xs: ['12px', '16px'],
+        sm: ['14px', '20px'],
+        base: ['16px', '22px'],
       },
       borderRadius: {
         'win11': '8px',

@@ -10,3 +10,13 @@ export function getIconContainerClasses(effectiveCompact: boolean) {
     effectiveCompact ? 'w-6 h-6' : 'w-8 h-8'
   )
 }
+
+/** Styles shared by the buttons laid over a history item */
+export const itemActionClasses = (isDark: boolean) =>
+  clsx(
+    'p-1.5 rounded-md transition-colors',
+    'focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent',
+    isDark
+      ? 'text-win11-text-secondary hover:bg-win11-border'
+      : 'text-win11Light-text-secondary hover:bg-win11Light-bg-tertiary'
+  )

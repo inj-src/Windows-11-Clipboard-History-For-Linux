@@ -86,18 +86,22 @@ const WizardButton = ({
       onMouseEnter={() => setHoveredButton(id)}
       onMouseLeave={() => setHoveredButton(null)}
       className={clsx(
-        'px-5 py-2.5 rounded-win11 font-medium transition-all duration-150',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent',
+        'px-5 py-2.5 rounded-win11 font-medium transition-colors duration-150',
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent focus-visible:ring-offset-2',
+        isDark
+          ? 'focus-visible:ring-offset-win11-bg-primary'
+          : 'focus-visible:ring-offset-win11Light-bg-primary',
         'disabled:opacity-50 disabled:cursor-not-allowed',
-        'active:scale-[0.98]',
         primary
-          ? 'text-win11-bg-accent'
+          ? 'bg-win11-bg-accent text-white enabled:hover:bg-win11-bg-accent-hover'
           : isDark
             ? 'text-win11-text-secondary'
             : 'text-win11Light-text-secondary'
       )}
       style={
-        isHovered && !disabled ? getTertiaryBackgroundStyle(isDark, tertiaryOpacity) : undefined
+        isHovered && !disabled && !primary
+          ? getTertiaryBackgroundStyle(isDark, tertiaryOpacity)
+          : undefined
       }
     >
       {children}
@@ -684,7 +688,8 @@ export function SetupWizard({ onComplete }: SetupWizardProps) {
               key={`dot-${i}`}
               onClick={() => i < step && setStep(i)}
               disabled={i >= step}
-              aria-label={`Step ${i + 1}`}
+              aria-label={`Step ${i + 1} of ${steps.length}`}
+              aria-current={i === step ? 'step' : undefined}
               className={clsx(
                 'h-1.5 w-1.5 rounded-full transition-all duration-200',
                 getProgressDotClass(i)

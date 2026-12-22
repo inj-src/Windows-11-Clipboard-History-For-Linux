@@ -14,6 +14,8 @@ import { useHistoryKeyboardNavigation } from '../hooks/useHistoryKeyboardNavigat
 export function ClipboardTab(props: {
   history: ClipboardItem[]
   isLoading: boolean
+  loadFailed: boolean
+  onRetry: () => void
   isDark: boolean
   tertiaryOpacity: number
   secondaryOpacity: number
@@ -27,6 +29,8 @@ export function ClipboardTab(props: {
   const {
     history,
     isLoading,
+    loadFailed,
+    onRetry,
     isDark,
     tertiaryOpacity,
     secondaryOpacity,
@@ -60,6 +64,8 @@ export function ClipboardTab(props: {
 
   // Refs
   const historyItemRefs = useRef<(HTMLDivElement | null)[]>([])
+  // Item to focus once a delete or pin has changed the list
+  const pendingFocusRef = useRef<{ id: string; index: number } | null>(null)
 
   // Pinned section collapsible state (persisted)
   const [pinnedExpanded, setPinnedExpanded] = useState(() => {
@@ -122,12 +128,14 @@ export function ClipboardTab(props: {
     ]
     if (specialKeys.includes(e.key)) return false
 
-    return e.key.length === 1
+    // Space activates whatever has the focus
+    return e.key.length === 1 && e.key !== ' '
   }, [])
 
   // Toggle search visibility with Ctrl+F or start typing to filter
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
       const activeElement = document.activeElement
 
       // Global shortcuts that should work regardless of focus
@@ -141,14 +149,6 @@ export function ClipboardTab(props: {
           }
           return newValue
         })
-        return
-      }
-
-      // Close search with Escape - should work even when search input is focused
-      if (e.key.toLowerCase() === 'escape' && isSearchVisible) {
-        e.preventDefault()
-        setIsSearchVisible(false)
-        setSearchQuery('')
         return
       }
 
@@ -177,6 +177,21 @@ export function ClipboardTab(props: {
     return () => globalThis.removeEventListener('keydown', handleKeyDown)
   }, [handleKeyDown])
 
+  // Escape closes the search first, and the popup only when there is none. This
+  // listens in the capture phase to run before the popup's own Escape handler.
+  useEffect(() => {
+    if (!isSearchVisible) return
+    const closeSearch = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      setIsSearchVisible(false)
+      setSearchQuery('')
+      setTimeout(() => historyItemRefs.current[0]?.focus(), 0)
+    }
+    globalThis.addEventListener('keydown', closeSearch, true)
+    return () => globalThis.removeEventListener('keydown', closeSearch, true)
+  }, [isSearchVisible])
+
   // Focus search input when it becomes visible
   useEffect(() => {
     if (isSearchVisible && searchInputRef.current) {
@@ -196,19 +211,20 @@ export function ClipboardTab(props: {
     }
   }, [])
 
+  const regex = useMemo(() => {
+    if (!isRegexMode) return null
+    try {
+      return new RegExp(searchQuery, 'i')
+    } catch {
+      return null
+    }
+  }, [searchQuery, isRegexMode])
+  const isRegexInvalid = isRegexMode && !regex
+
   // Filter history by search query
   const filteredHistory = useMemo(() => {
     if (!searchQuery) return history
-
-    let regex: RegExp | null = null
-    if (isRegexMode) {
-      try {
-        regex = new RegExp(searchQuery, 'i')
-      } catch (err) {
-        console.error('Invalid regex pattern in clipboard search query:', searchQuery, err)
-        return []
-      }
-    }
+    if (isRegexInvalid) return []
 
     return history.filter((item) => {
       let searchableText = ''
@@ -220,14 +236,11 @@ export function ClipboardTab(props: {
         return false
       }
 
-      if (isRegexMode && regex) {
-        return regex.test(searchableText)
-      } else if (!isRegexMode) {
-        return searchableText.toLowerCase().includes(searchQuery.toLowerCase())
-      }
-      return false
+      return regex
+        ? regex.test(searchableText)
+        : searchableText.toLowerCase().includes(searchQuery.toLowerCase())
     })
-  }, [history, searchQuery, isRegexMode])
+  }, [history, searchQuery, regex, isRegexInvalid])
 
   // Split into pinned / unpinned sections
   const pinnedItems = useMemo(() => filteredHistory.filter((i) => i.pinned), [filteredHistory])
@@ -235,8 +248,11 @@ export function ClipboardTab(props: {
 
   const showSections = !searchQuery && pinnedItems.length > 0
 
-  // Flat item array for keyboard navigation
-  const visibleItems = showSections && !pinnedExpanded ? unpinnedItems : filteredHistory
+  // Items in the order they are shown, for keyboard navigation
+  const visibleItems = useMemo(() => {
+    if (!showSections) return filteredHistory
+    return pinnedExpanded ? [...pinnedItems, ...unpinnedItems] : unpinnedItems
+  }, [showSections, pinnedExpanded, filteredHistory, pinnedItems, unpinnedItems])
 
   // Keyboard navigation callbacks for section collapse/expand
   const onUpFromFirstItem = useCallback(() => {
@@ -271,11 +287,47 @@ export function ClipboardTab(props: {
     onLeftArrow,
   })
 
-  // Reset focused index when filtered results change
+  // A new search starts at its first result
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFocusedIndex(0)
-  }, [filteredHistory])
+  }, [searchQuery, isRegexMode])
+
+  // Keep the focus on the same item when the list changes around it, and on a
+  // neighbour when the item itself was deleted.
+  useEffect(() => {
+    const clamp = (index: number) => Math.max(0, Math.min(index, visibleItems.length - 1))
+    const pending = pendingFocusRef.current
+    pendingFocusRef.current = null
+
+    if (pending && document.activeElement !== searchInputRef.current) {
+      const moved = visibleItems.findIndex((item) => item.id === pending.id)
+      const target = clamp(moved >= 0 ? moved : pending.index)
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFocusedIndex(target)
+      historyItemRefs.current[target]?.focus()
+      return
+    }
+    const active = document.activeElement
+    const current = active ? historyItemRefs.current.findIndex((el) => el === active) : -1
+    setFocusedIndex((index) => (current >= 0 ? current : clamp(index)))
+  }, [visibleItems])
+
+  const deleteAndRefocus = useCallback(
+    (id: string) => {
+      pendingFocusRef.current = { id, index: visibleItems.findIndex((item) => item.id === id) }
+      deleteItem(id)
+    },
+    [deleteItem, visibleItems]
+  )
+
+  const togglePinAndRefocus = useCallback(
+    (id: string) => {
+      pendingFocusRef.current = { id, index: visibleItems.findIndex((item) => item.id === id) }
+      togglePin(id)
+    },
+    [togglePin, visibleItems]
+  )
 
   // Ref for stable access to filtered history in event listener
   const filteredHistoryRef = useRef(filteredHistory)
@@ -292,8 +344,9 @@ export function ClipboardTab(props: {
         }
       }, 100)
     }
-    // Opening the popup on this tab from another one mounts it after 'window-shown'
-    focusFirstItem()
+    // Opening the popup on this tab from another one mounts it after 'window-shown'.
+    // Arrowing through the tab bar also mounts it, but must keep the focus there.
+    if (document.activeElement?.getAttribute('role') !== 'tab') focusFirstItem()
     const unlistenWindowShown = listen('window-shown', focusFirstItem)
     return () => {
       unlistenWindowShown.then((u) => u())
@@ -308,9 +361,46 @@ export function ClipboardTab(props: {
     )
   }
 
+  if (loadFailed) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-col items-center justify-center gap-4 h-full px-4 text-center text-sm select-none"
+      >
+        <p>Could not load the clipboard history.</p>
+        <button
+          onClick={onRetry}
+          className="px-4 py-2 rounded-md font-medium bg-win11-bg-accent text-white hover:bg-win11-bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent focus-visible:ring-offset-2"
+        >
+          Try again
+        </button>
+      </div>
+    )
+  }
+
   if (history.length === 0) {
     return <EmptyState isDark={isDark} />
   }
+
+  const renderItem = (item: ClipboardItem, index: number) => (
+    <HistoryItem
+      key={item.id}
+      ref={(el) => {
+        historyItemRefs.current[index] = el
+      }}
+      item={item}
+      isFocused={index === focusedIndex}
+      onPaste={onPaste}
+      onDelete={deleteAndRefocus}
+      onTogglePin={togglePinAndRefocus}
+      onFocus={() => setFocusedIndex(index)}
+      isDark={isDark}
+      secondaryOpacity={secondaryOpacity}
+      isCompact={isCompact}
+      enableSmartActions={settings.enable_smart_actions}
+      enableUiPolish={settings.enable_ui_polish}
+    />
+  )
 
   return (
     <>
@@ -321,6 +411,7 @@ export function ClipboardTab(props: {
         tertiaryOpacity={tertiaryOpacity}
         isCompact={isCompact}
         onToggleCompact={() => setIsCompact(!isCompact)}
+        showCompactToggle={settings.enable_ui_polish}
       />
       {isSearchVisible && (
         <div className="px-3 pb-2 pt-1">
@@ -333,6 +424,12 @@ export function ClipboardTab(props: {
             placeholder="Search history..."
             isRegex={isRegexMode}
             onToggleRegex={() => setIsRegexMode(!isRegexMode)}
+            onKeyDown={(e) => {
+              const item = visibleItems[focusedIndex]
+              if (e.key !== 'Enter' || !item) return
+              e.preventDefault()
+              onPaste(item.id)
+            }}
             onClear={() => {
               setSearchQuery('')
               setIsSearchVisible(false)
@@ -342,122 +439,67 @@ export function ClipboardTab(props: {
       )}
 
       {filteredHistory.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-8 text-center opacity-60">
-          <p
+        <p
+          role="status"
+          className={clsx(
+            'p-8 text-center text-sm',
+            isDark ? 'text-win11-text-secondary' : 'text-win11Light-text-secondary'
+          )}
+        >
+          {isRegexInvalid ? 'Invalid regular expression' : 'No items found'}
+        </p>
+      ) : showSections ? (
+        <div className="flex flex-col gap-2 p-3">
+          <button
+            onClick={() => {
+              const willCollapse = pinnedExpanded
+              setPinnedExpanded(!pinnedExpanded)
+              if (willCollapse) {
+                setFocusedIndex(0)
+                setTimeout(() => historyItemRefs.current[0]?.focus(), 0)
+              }
+            }}
             className={clsx(
-              'text-sm',
-              isDark ? 'text-win11-text-secondary' : 'text-win11Light-text-secondary'
+              'flex items-center gap-1.5 px-1 py-1 text-xs font-medium',
+              'dark:text-win11-text-tertiary text-win11Light-text-tertiary',
+              'hover:dark:text-win11-text-secondary hover:text-win11Light-text-secondary',
+              'rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent'
             )}
+            aria-expanded={pinnedExpanded}
           >
-            {searchQuery ? 'No items found' : 'No clipboard history yet'}
-          </p>
+            <Pin size={12} aria-hidden="true" />
+            <span>Pinned</span>
+            <span className="ml-auto">{pinnedItems.length}</span>
+            <ChevronDown
+              size={12}
+              aria-hidden="true"
+              className={clsx('transition-transform duration-150', !pinnedExpanded && '-rotate-90')}
+            />
+          </button>
+          {pinnedExpanded && (
+            <div role="list" aria-label="Pinned" className="flex flex-col gap-2">
+              {pinnedItems.map((item, offset) => renderItem(item, offset))}
+            </div>
+          )}
+          {unpinnedItems.length > 0 && (
+            <>
+              <div className="flex items-center gap-1.5 px-1 py-1 text-xs dark:text-win11-text-tertiary text-win11Light-text-tertiary">
+                <History size={12} aria-hidden="true" />
+                <span>Recent</span>
+                <span className="ml-auto">{unpinnedItems.length}</span>
+              </div>
+              <div role="list" aria-label="Recent" className="flex flex-col gap-2">
+                {unpinnedItems.map((item, offset) =>
+                  // Collapsed pinned items are not part of the keyboard order
+                  renderItem(item, pinnedExpanded ? pinnedItems.length + offset : offset)
+                )}
+              </div>
+            </>
+          )}
         </div>
       ) : (
-        <div className="flex flex-col gap-2 p-3" role="listbox" aria-label="Clipboard history">
-          {showSections ? (
-            <>
-              <button
-                onClick={() => {
-                  const willCollapse = pinnedExpanded
-                  setPinnedExpanded(!pinnedExpanded)
-                  if (willCollapse) {
-                    setFocusedIndex(0)
-                    setTimeout(() => historyItemRefs.current[0]?.focus(), 0)
-                  }
-                }}
-                className={clsx(
-                  'flex items-center gap-1.5 px-1 py-1 text-xs font-medium',
-                  'dark:text-win11-text-tertiary text-win11Light-text-tertiary',
-                  'hover:dark:text-win11-text-secondary hover:text-win11Light-text-secondary',
-                  'rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent'
-                )}
-                aria-expanded={pinnedExpanded}
-              >
-                <Pin size={12} />
-                <span>Pinned</span>
-                <span className="ml-auto opacity-60">{pinnedItems.length}</span>
-                <ChevronDown
-                  size={12}
-                  className={clsx(
-                    'transition-transform duration-150',
-                    !pinnedExpanded && '-rotate-90'
-                  )}
-                />
-              </button>
-              {pinnedExpanded &&
-                pinnedItems.map((item, offset) => (
-                  <HistoryItem
-                    key={item.id}
-                    ref={(el) => {
-                      historyItemRefs.current[offset] = el
-                    }}
-                    item={item}
-                    index={offset}
-                    isFocused={offset === focusedIndex}
-                    onPaste={onPaste}
-                    onDelete={deleteItem}
-                    onTogglePin={togglePin}
-                    onFocus={() => setFocusedIndex(offset)}
-                    isDark={isDark}
-                    secondaryOpacity={secondaryOpacity}
-                    isCompact={isCompact}
-                    enableSmartActions={settings.enable_smart_actions}
-                    enableUiPolish={settings.enable_ui_polish}
-                  />
-                ))}
-              {unpinnedItems.length > 0 && (
-                <div className="flex items-center gap-1.5 px-1 py-1 text-xs dark:text-win11-text-tertiary text-win11Light-text-tertiary">
-                  <History size={12} />
-                  <span>Recent</span>
-                  <span className="ml-auto opacity-60">{unpinnedItems.length}</span>
-                </div>
-              )}
-              {unpinnedItems.map((item, offset) => {
-                const idx = pinnedItems.length + offset
-                return (
-                  <HistoryItem
-                    key={item.id}
-                    ref={(el) => {
-                      historyItemRefs.current[idx] = el
-                    }}
-                    item={item}
-                    index={idx}
-                    isFocused={idx === focusedIndex}
-                    onPaste={onPaste}
-                    onDelete={deleteItem}
-                    onTogglePin={togglePin}
-                    onFocus={() => setFocusedIndex(idx)}
-                    isDark={isDark}
-                    secondaryOpacity={secondaryOpacity}
-                    isCompact={isCompact}
-                    enableSmartActions={settings.enable_smart_actions}
-                    enableUiPolish={settings.enable_ui_polish}
-                  />
-                )
-              })}
-            </>
-          ) : (
-            filteredHistory.map((item, idx) => (
-              <HistoryItem
-                key={item.id}
-                ref={(el) => {
-                  historyItemRefs.current[idx] = el
-                }}
-                item={item}
-                index={idx}
-                isFocused={idx === focusedIndex}
-                onPaste={onPaste}
-                onDelete={deleteItem}
-                onTogglePin={togglePin}
-                onFocus={() => setFocusedIndex(idx)}
-                isDark={isDark}
-                secondaryOpacity={secondaryOpacity}
-                isCompact={isCompact}
-                enableSmartActions={settings.enable_smart_actions}
-                enableUiPolish={settings.enable_ui_polish}
-              />
-            ))
-          )}
+        <div role="list" aria-label="Clipboard history" className="flex flex-col gap-2 p-3">
+          {visibleItems.map((item, index) => renderItem(item, index))}
         </div>
       )}
     </>

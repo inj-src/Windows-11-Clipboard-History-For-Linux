@@ -10,8 +10,8 @@ const FEATURES = [
   },
   {
     key: 'enable_ui_polish',
-    label: 'UI Polish',
-    desc: 'Enable animations and compact mode support.',
+    label: 'Allow Compact View',
+    desc: 'Show a button that shrinks each history item to one line.',
   },
   {
     key: 'keep_picker_open_after_insert',
@@ -38,7 +38,7 @@ export function FeaturesSection({
     >
       <div className="p-6 border-b border-inherit">
         <h2 className="text-base font-semibold mb-1">Features</h2>
-        <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-500')}>
+        <p className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
           Customize the functionality of the application
         </p>
       </div>
@@ -47,9 +47,7 @@ export function FeaturesSection({
           <div key={feature.key} className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="text-sm font-medium">{feature.label}</div>
-              <div
-                className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-500')}
-              >
+              <div className={clsx('text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
                 {feature.desc}
               </div>
             </div>
@@ -57,6 +55,7 @@ export function FeaturesSection({
               checked={settings[feature.key]}
               onChange={() => onToggle(feature.key)}
               isDark={isDark}
+              label={feature.label}
             />
           </div>
         ))}

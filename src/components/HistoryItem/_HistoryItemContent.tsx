@@ -12,13 +12,17 @@ export function TextContent({
 }) {
   if (item.content.type !== 'Text' && item.content.type !== 'RichText') return null
 
-  const textToDisplay = item.content.type === 'Text' ? item.content.data : item.content.data.plain
+  const text = item.content.type === 'Text' ? item.content.data : item.content.data.plain
+  const isBlank = text.trim() === ''
+  // Leading blank lines would fill the visible lines of the card
+  const textToDisplay = isBlank ? '(blank)' : text.replace(/^\s*\n/, '')
 
   return (
     <p
       className={clsx(
         'text-sm break-words whitespace-pre-wrap',
         effectiveCompact ? 'line-clamp-1' : 'line-clamp-3',
+        isBlank && 'italic',
         isDark ? 'text-win11-text-primary' : 'text-win11Light-text-primary'
       )}
     >
@@ -59,7 +63,7 @@ export function ImageContent({
         alt="Clipboard image"
         className="max-w-full max-h-24 rounded object-contain bg-black/10"
       />
-      <span className="absolute bottom-1 right-1 text-xs px-1.5 py-0.5 rounded bg-black/60 text-white">
+      <span className="absolute bottom-1 left-1 text-xs px-1.5 py-0.5 rounded bg-black/60 text-white">
         {width}×{height}
       </span>
     </div>

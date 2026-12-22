@@ -9,6 +9,7 @@ import { PickerLayout } from './common/PickerLayout'
 import { CategoryStrip } from './common/CategoryStrip'
 import { useResponsiveGrid } from '../hooks/useResponsiveGrid'
 import { useKeyboardNavigation } from '../hooks/useKeyboardNavigation'
+import { usePickerKeyboard } from '../hooks/usePickerKeyboard'
 
 interface KaomojiPickerProps {
   isDark: boolean
@@ -70,92 +71,114 @@ export function KaomojiPicker({ isDark, opacity, customKaomojis = [] }: KaomojiP
     dataAttributeName: 'data-kaomoji-index',
   })
 
+  const handleSearchChange = useCallback((value: string) => {
+    setSearchQuery(value)
+    setCategoryFocusedIndex(0)
+    setGridFocusedIndex(0)
+  }, [])
+
+  const handleSelect = useCallback(
+    (item: { text: string }) => handlePaste(item.text),
+    [handlePaste]
+  )
+
+  const { searchInputRef, handleTypeAhead, handleSearchKeyDown } = usePickerKeyboard({
+    items: kaomojis,
+    query: searchQuery,
+    onQueryChange: handleSearchChange,
+    onSelect: handleSelect,
+    focusedIndex: gridFocusedIndex,
+    setFocusedIndex: setGridFocusedIndex,
+    columnCount,
+    containerRef: gridContainerRef,
+    dataAttributeName: 'data-kaomoji-index',
+    isReady: dimensions.width > 0,
+  })
+
   return (
-    <PickerLayout
-      header={
-        <SearchBar
-          value={searchQuery}
-          onChange={(val: string) => {
-            setSearchQuery(val)
-            setCategoryFocusedIndex(0)
-            setGridFocusedIndex(0)
-          }}
-          placeholder="Search kaomoji..."
-          isDark={isDark}
-          opacity={opacity}
-        />
-      }
-      subHeader={
-        <CategoryStrip
-          categories={KAOMOJI_CATEGORIES}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          focusedIndex={categoryFocusedIndex}
-          setFocusedIndex={setCategoryFocusedIndex}
-          isDark={isDark}
-          opacity={opacity}
-          hasCustom={customKaomojis.length > 0}
-        />
-      }
-      footer={
-        hoveredKaomoji ? (
-          <>
-            <span className="text-xl">{hoveredKaomoji.text}</span>
-            <span className="text-xs dark:text-win11-text-secondary text-win11Light-text-secondary truncate">
-              {hoveredKaomoji.category}
+    <div className="h-full" onKeyDown={handleTypeAhead}>
+      <PickerLayout
+        header={
+          <SearchBar
+            value={searchQuery}
+            ref={searchInputRef}
+            onChange={handleSearchChange}
+            onKeyDown={handleSearchKeyDown}
+            placeholder="Search kaomoji..."
+            isDark={isDark}
+            opacity={opacity}
+          />
+        }
+        subHeader={
+          <CategoryStrip
+            categories={KAOMOJI_CATEGORIES}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            focusedIndex={categoryFocusedIndex}
+            setFocusedIndex={setCategoryFocusedIndex}
+            isDark={isDark}
+            opacity={opacity}
+            hasCustom={customKaomojis.length > 0}
+          />
+        }
+        footer={
+          hoveredKaomoji ? (
+            <>
+              <span className="text-xl">{hoveredKaomoji.text}</span>
+              <span className="text-xs dark:text-win11-text-secondary text-win11Light-text-secondary truncate">
+                {hoveredKaomoji.category}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs dark:text-win11-text-tertiary text-win11Light-text-secondary">
+              Press Enter to insert
             </span>
-          </>
-        ) : (
-          <span className="text-xs dark:text-win11-text-tertiary text-win11Light-text-secondary">
-            Click to paste kaomoji
-          </span>
-        )
-      }
-    >
-      {/* Grid Area */}
-      <div ref={containerRef} className="h-full overflow-y-scroll p-3 pt-3 scrollbar-win11">
-        <div
-          ref={gridContainerRef}
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"
-          role="grid"
-          aria-label="Kaomoji grid"
-        >
-          {kaomojis.map((item, index) => (
-            <button
-              key={item.id}
-              data-kaomoji-index={index}
-              tabIndex={index === gridFocusedIndex ? 0 : -1}
-              onClick={() => handlePaste(item.text)}
-              onFocus={() => {
-                setGridFocusedIndex(index)
-                setHoveredKaomoji({ text: item.text, category: item.category })
-              }}
-              onBlur={() => setHoveredKaomoji(null)}
-              onKeyDown={(e) => handleGridKeyDown(e, index)}
-              onMouseEnter={() => setHoveredKaomoji({ text: item.text, category: item.category })}
-              onMouseLeave={() => {
-                setHoveredKaomoji(null)
-              }}
-              className={clsx(
-                'h-12 flex items-center justify-center rounded-md text-sm',
-                'hover:scale-105 transition-transform duration-100 transform-gpu',
-                'border border-transparent hover:border-win11-border-subtle',
-                'focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent',
-                isDark ? 'hover:bg-win11-bg-card-hover' : 'hover:bg-win11Light-bg-card-hover'
-              )}
-              title={item.category}
-              aria-label={`${item.text} - ${item.category}`}
-            >
-              {item.text}
-            </button>
-          ))}
-          {kaomojis.length === 0 && (
-            <div className="col-span-full py-8 text-center text-sm opacity-60">
-              No kaomojis found
-            </div>
-          )}
+          )
+        }
+      >
+        {/* Grid Area */}
+        <div ref={containerRef} className="h-full overflow-y-scroll p-3 pt-3 scrollbar-win11">
+          <div
+            ref={gridContainerRef}
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"
+            role="grid"
+            aria-label="Kaomoji grid"
+          >
+            {kaomojis.map((item, index) => (
+              <button
+                key={item.id}
+                data-kaomoji-index={index}
+                tabIndex={index === gridFocusedIndex ? 0 : -1}
+                onClick={() => handlePaste(item.text)}
+                onFocus={() => {
+                  setGridFocusedIndex(index)
+                  setHoveredKaomoji({ text: item.text, category: item.category })
+                }}
+                onBlur={() => setHoveredKaomoji(null)}
+                onKeyDown={(e) => handleGridKeyDown(e, index)}
+                onMouseEnter={() => setHoveredKaomoji({ text: item.text, category: item.category })}
+                onMouseLeave={() => {
+                  setHoveredKaomoji(null)
+                }}
+                className={clsx(
+                  'h-12 flex items-center justify-center rounded-md text-sm',
+                  'hover:scale-105 transition-transform duration-100 transform-gpu',
+                  'border border-transparent hover:border-win11-border-subtle',
+                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent',
+                  isDark ? 'hover:bg-win11-bg-card-hover' : 'hover:bg-win11Light-bg-card-hover'
+                )}
+                title={item.category}
+                aria-label={`${item.text} - ${item.category}`}
+              >
+                {item.text}
+              </button>
+            ))}
+            {kaomojis.length === 0 && (
+              <div className="col-span-full py-8 text-center text-sm">No kaomojis found</div>
+            )}
+          </div>
         </div>
-      </div>
-    </PickerLayout>
+      </PickerLayout>
+    </div>
   )
 }

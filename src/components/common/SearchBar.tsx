@@ -45,7 +45,7 @@ export const SearchBar = memo(
       <div className="relative">
         <Search
           size={16}
-          className="absolute left-3 top-1/2 -translate-y-1/2 dark:text-win11-text-disabled text-win11Light-text-disabled pointer-events-none"
+          className="absolute left-3 top-1/2 -translate-y-1/2 dark:text-win11-text-tertiary text-win11Light-text-tertiary pointer-events-none"
           aria-hidden="true"
         />
         <input
@@ -60,9 +60,8 @@ export const SearchBar = memo(
             'w-full h-9 pl-9 rounded-lg',
             'text-sm',
             'dark:text-win11-text-primary text-win11Light-text-primary',
-            'placeholder:dark:text-win11-text-disabled placeholder:text-win11Light-text-disabled',
+            'dark:placeholder:text-win11-text-tertiary placeholder:text-win11Light-text-tertiary',
             'focus:outline-none focus:ring-2 focus:ring-win11-bg-accent',
-            'transition-all duration-150',
             // Adjust padding-right based on what buttons are present
             (() => {
               let padding = 'pr-8' // Default padding for clearing button
@@ -80,7 +79,7 @@ export const SearchBar = memo(
               onClick={handleClear}
               className={clsx(
                 'p-1 rounded',
-                'dark:text-win11-text-disabled text-win11Light-text-disabled',
+                'dark:text-win11-text-tertiary text-win11Light-text-tertiary',
                 'hover:dark:text-win11-text-primary hover:text-win11Light-text-primary',
                 'hover:dark:bg-win11-bg-card-hover hover:bg-win11Light-bg-card-hover',
                 'transition-colors duration-150'
@@ -103,8 +102,9 @@ export const SearchBar = memo(
                   ? 'text-win11-bg-accent bg-win11-bg-accent/10'
                   : 'dark:text-win11-text-secondary text-win11Light-text-secondary hover:dark:bg-win11-bg-card-hover hover:bg-win11Light-bg-card-hover'
               )}
-              title="Toggle Regex search"
-              aria-label="Toggle Regex search"
+              title="Use regular expressions"
+              aria-label="Use regular expressions"
+              aria-pressed={isRegex}
             >
               <Regex size={14} />
             </button>

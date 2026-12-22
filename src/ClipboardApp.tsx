@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { clsx } from 'clsx'
+import { X } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { listen } from '@tauri-apps/api/event'
@@ -109,8 +110,18 @@ function ClipboardApp() {
   const secondaryOpacity = calculateSecondaryOpacity(opacity)
   const tertiaryOpacity = calculateTertiaryOpacity(opacity)
 
-  const { history, isLoading, clearHistory, deleteItem, togglePin, pasteItem } =
-    useClipboardHistory()
+  const {
+    history,
+    isLoading,
+    loadFailed,
+    error,
+    dismissError,
+    fetchHistory,
+    clearHistory,
+    deleteItem,
+    togglePin,
+    pasteItem,
+  } = useClipboardHistory()
 
   // Refs for focus management
   const tabBarRef = useRef<TabBarRef>(null)
@@ -145,6 +156,8 @@ function ClipboardApp() {
     const unlistenSwitchTab = listen<string>('switch-tab', (event) => {
       const tabName = event.payload as ActiveTab
       if (['clipboard', 'emoji', 'kaomoji', 'symbols'].includes(tabName)) {
+        // The tab bar must not keep the focus from the last time it was used
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         setActiveTab(tabName)
       }
     })
@@ -196,7 +209,8 @@ function ClipboardApp() {
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || armed) return
+      // Whatever handled it already, e.g. an open search, closes first
+      if (e.key !== 'Escape' || e.defaultPrevented || armed) return
       e.preventDefault()
       armed = true
       // Fallback in case the keyup never reaches us (focus lost mid-press)
@@ -275,6 +289,8 @@ function ClipboardApp() {
           <ClipboardTab
             history={history}
             isLoading={isLoading}
+            loadFailed={loadFailed}
+            onRetry={fetchHistory}
             isDark={isDark}
             tertiaryOpacity={tertiaryOpacity}
             secondaryOpacity={secondaryOpacity}
@@ -338,6 +354,28 @@ function ClipboardApp() {
         isDark={isDark}
         tertiaryOpacity={tertiaryOpacity}
       />
+
+      {error && activeTab === 'clipboard' && (
+        <div
+          role="alert"
+          className={clsx(
+            'flex items-center justify-between gap-2 pl-4 pr-3 py-1 text-xs border-b',
+            isDark
+              ? 'bg-red-500/15 text-red-200 border-win11-border-subtle'
+              : 'bg-red-50 text-red-800 border-win11Light-border'
+          )}
+        >
+          <span>{error}</span>
+          <button
+            onClick={dismissError}
+            title="Dismiss"
+            aria-label="Dismiss"
+            className="p-1.5 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-win11-bg-accent"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Scrollable content area */}
       <div

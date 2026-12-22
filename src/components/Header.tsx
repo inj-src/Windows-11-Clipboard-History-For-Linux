@@ -31,7 +31,7 @@ export function Header({
   const [isCompactHovered, setIsCompactHovered] = useState(false)
 
   return (
-    <div className="flex items-center justify-between px-4 py-3" data-tauri-drag-region>
+    <div className="flex items-center justify-between px-4 py-2" data-tauri-drag-region>
       <div className="flex items-center gap-2">
         <h1
           className={clsx(
@@ -61,7 +61,7 @@ export function Header({
         {showCompactToggle && (
           <button
             onClick={onToggleCompact}
-            tabIndex={-1}
+            aria-pressed={isCompact}
             onMouseEnter={() => setIsCompactHovered(true)}
             onMouseLeave={() => setIsCompactHovered(false)}
             className={clsx(
@@ -74,7 +74,8 @@ export function Header({
             style={
               isCompactHovered ? getTertiaryBackgroundStyle(isDark, tertiaryOpacity) : undefined
             }
-            title={isCompact ? 'Detail View' : 'Compact View'}
+            title="Compact view"
+            aria-label="Compact view"
           >
             <LayoutList size={16} className={clsx(!isCompact && 'opacity-50')} />
           </button>
@@ -84,7 +85,6 @@ export function Header({
         <button
           onClick={onClearHistory}
           disabled={itemCount === 0}
-          tabIndex={-1}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           className={clsx(
@@ -100,9 +100,9 @@ export function Header({
               ? getTertiaryBackgroundStyle(isDark, tertiaryOpacity)
               : undefined
           }
-          title="Clear all"
+          title="Clear all items that are not pinned"
         >
-          <span className="text-xs">Clear All</span>
+          <span className="text-xs">Clear all</span>
         </button>
       </div>
     </div>

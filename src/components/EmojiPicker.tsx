@@ -1,8 +1,7 @@
-import { useState, useCallback, memo, useRef, useEffect } from 'react'
+import { useState, useCallback, memo, useRef } from 'react'
 import { Grid, useGridRef } from 'react-window'
 import { clsx } from 'clsx'
 import { Clock } from 'lucide-react'
-import { listen } from '@tauri-apps/api/event'
 import { useEmojiPicker } from '../hooks/useEmojiPicker'
 import { SearchBar } from './common/SearchBar'
 import { SectionHeader } from './common/SectionHeader'
@@ -12,6 +11,7 @@ import { PickerLayout } from './common/PickerLayout'
 import { CategoryStrip } from './common/CategoryStrip'
 import { useResponsiveGrid } from '../hooks/useResponsiveGrid'
 import { useKeyboardNavigation } from '../hooks/useKeyboardNavigation'
+import { usePickerKeyboard } from '../hooks/usePickerKeyboard'
 
 /** Size of each emoji cell */
 const CELL_SIZE = 40
@@ -176,8 +176,6 @@ export function EmojiPicker({ isDark, opacity }: EmojiPickerProps) {
   // Which grid owns the visible roving-focus indicator
   const [activeGrid, setActiveGrid] = useState<'main' | 'recent'>('main')
 
-  const searchInputRef = useRef<HTMLInputElement>(null)
-
   const handleSearchChange = useCallback(
     (val: string) => {
       setSearchQuery(val)
@@ -230,127 +228,22 @@ export function EmojiPicker({ isDark, opacity }: EmojiPickerProps) {
     dataAttributeName: 'data-recent-index',
   })
 
-  // Focus an emoji cell in the main grid (DOM only; roving tabindex already tracks index)
-  const focusEmojiAt = useCallback(
-    (index: number) => {
-      if (filteredEmojis.length === 0) return
-      const target = Math.min(index, filteredEmojis.length - 1)
+  const enterMainGrid = useCallback(() => setActiveGrid('main'), [])
 
-      // The grid is virtualized: a cell scrolled out of view is not in the DOM,
-      // so scroll its row into view first or focus is silently lost.
-      try {
-        gridRef.current?.scrollToCell({
-          rowIndex: Math.floor(target / columnCount),
-          columnIndex: target % columnCount,
-          rowAlign: 'smart',
-          columnAlign: 'smart',
-        })
-      } catch {
-        // Grid not laid out yet; the cell lookup below falls back to search.
-      }
-
-      const focusCell = () => {
-        const cell = mainGridContainerRef.current?.querySelector(
-          `[data-main-index="${target}"]`
-        ) as HTMLElement | null
-        cell?.focus()
-        return cell !== null && cell !== undefined
-      }
-
-      // Wait for virtualized grid cells to mount; if the cell never shows up,
-      // keep keyboard focus inside the picker via the search input.
-      requestAnimationFrame(() => {
-        focusCell()
-        setTimeout(() => {
-          if (!focusCell()) searchInputRef.current?.focus()
-        }, 50)
-      })
-    },
-    [filteredEmojis.length, columnCount, gridRef]
-  )
-
-  // Initial mount / after load — focus first emoji so arrows work immediately
-  useEffect(() => {
-    if (isLoading || filteredEmojis.length === 0) return
-    if (dimensions.width <= 0 || dimensions.height <= 0) return
-    // While searching, the search input owns focus — don't steal it back
-    // (e.g. every backspace would otherwise re-focus the grid).
-    if (searchQuery) return
-    // Defer so we don't sync-set state during render/effect (roving index starts at 0)
-    const t = setTimeout(() => focusEmojiAt(0), 0)
-    return () => clearTimeout(t)
-  }, [
-    isLoading,
-    filteredEmojis.length,
-    dimensions.width,
-    dimensions.height,
-    searchQuery,
-    focusEmojiAt,
-  ])
-
-  // Re-focus grid when the window is shown again (e.g. Super+. or after multi-insert)
-  useEffect(() => {
-    const unlisten = listen('window-shown', () => {
-      setMainFocusedIndex(0)
-      setActiveGrid('main')
-      setTimeout(() => focusEmojiAt(0), 80)
-    })
-    return () => {
-      unlisten.then((fn) => fn())
-    }
-  }, [focusEmojiAt])
-
-  // Type-ahead: typing a printable char anywhere (except inputs) jumps to search.
-  // Backspace likewise edits the query when focus is outside the input.
-  const handleTypeAhead = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      const target = e.target as HTMLElement
-      const inInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA'
-
-      if (e.key === 'Backspace') {
-        if (inInput || !searchQuery) return
-        e.preventDefault()
-        handleSearchChange(searchQuery.slice(0, -1))
-        searchInputRef.current?.focus()
-        return
-      }
-
-      if (e.key.length !== 1 || e.key === ' ') return
-      if (inInput) return
-
-      // Prevent the char from landing elsewhere; add it to the query and
-      // move focus to the search input so subsequent typing works natively.
-      e.preventDefault()
-      handleSearchChange(searchQuery + e.key)
-      searchInputRef.current?.focus()
-    },
-    [searchQuery, handleSearchChange]
-  )
-
-  // Keyboard behavior while focus is in the search input:
-  // Enter inserts the highlighted emoji (Space types a space, since queries
-  // like "thumbs up" contain them), ArrowDown/ArrowUp move focus into the
-  // grid at the current highlighted cell.
-  const handleSearchKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        if (filteredEmojis.length === 0) return
-        e.preventDefault()
-        setActiveGrid('main')
-        // Wait a tick so the input unmounts nothing / grid is stable
-        setTimeout(() => focusEmojiAt(mainFocusedIndex), 0)
-        return
-      }
-      if (e.key === 'Enter') {
-        if (filteredEmojis.length === 0) return
-        e.preventDefault()
-        const emoji = filteredEmojis[mainFocusedIndex]
-        if (emoji) handleSelect(emoji)
-      }
-    },
-    [filteredEmojis, mainFocusedIndex, focusEmojiAt, handleSelect]
-  )
+  const { searchInputRef, handleTypeAhead, handleSearchKeyDown } = usePickerKeyboard({
+    items: filteredEmojis,
+    query: searchQuery,
+    onQueryChange: handleSearchChange,
+    onSelect: handleSelect,
+    focusedIndex: mainFocusedIndex,
+    setFocusedIndex: setMainFocusedIndex,
+    columnCount,
+    containerRef: mainGridContainerRef,
+    dataAttributeName: 'data-main-index',
+    gridRef,
+    isReady: !isLoading && dimensions.width > 0 && dimensions.height > 0,
+    onEnterGrid: enterMainGrid,
+  })
 
   if (isLoading) {
     return (
@@ -375,116 +268,116 @@ export function EmojiPicker({ isDark, opacity }: EmojiPickerProps) {
             opacity={opacity}
           />
         }
-      subHeader={
-        <>
-          {/* Recent emojis (only show when not searching) */}
-          {!searchQuery && recentEmojis.length > 0 && (
-            <div className="px-3 pb-2 flex-shrink-0">
-              <div className="mb-1.5">
-                <SectionHeader icon={<Clock size={12} />} label="Recently used" />
-              </div>
-              <div
-                ref={recentGridRef}
-                className="flex flex-wrap gap-1"
-                role="grid"
-                aria-label="Recently used emojis"
-              >
-                {recentEmojis.slice(0, 16).map((emoji, index) => (
-                  <div key={`recent-${emoji.char}`} className="w-8 h-8">
-                    <EmojiCell
-                      emoji={emoji}
-                      onSelect={handleSelect}
-                      onHover={setHoveredEmoji}
-                      tabIndex={index === recentFocusedIndex ? 0 : -1}
-                      isFocused={activeGrid === 'recent' && index === recentFocusedIndex}
-                      data-recent-index={index}
-                      onKeyDown={(e) => handleRecentKeyDown(e, index)}
-                      onItemFocus={() => {
-                        setActiveGrid('recent')
-                        setRecentFocusedIndex(index)
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Category pills */}
-          {!searchQuery && (
-            <CategoryStrip
-              categories={categories}
-              selectedCategory={selectedCategory}
-              onSelectCategory={handleCategorySelect}
-              focusedIndex={categoryFocusedIndex}
-              setFocusedIndex={setCategoryFocusedIndex}
-              isDark={isDark}
-              opacity={opacity}
-            />
-          )}
-        </>
-      }
-      footer={
-        hoveredEmoji ? (
+        subHeader={
           <>
-            <span className="text-xl">{hoveredEmoji.char}</span>
-            <span className="text-xs dark:text-win11-text-secondary text-win11Light-text-secondary truncate">
-              {hoveredEmoji.name}
-            </span>
-          </>
-        ) : (
-          <span className="text-xs dark:text-win11-text-tertiary text-win11Light-text-secondary">
-            Click to paste emoji
-          </span>
-        )
-      }
-    >
-      {/* Emoji grid */}
-      <div className="h-full w-full" ref={containerRef}>
-        {filteredEmojis.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full py-8">
-            <p className="text-sm dark:text-win11-text-secondary text-win11Light-text-secondary">
-              No emojis found
-            </p>
-          </div>
-        ) : (
-          dimensions.width > 0 &&
-          dimensions.height > 0 && (
-            <div
-              ref={mainGridContainerRef}
-              role="grid"
-              aria-label="Emoji grid"
-              style={{ height: dimensions.height }}
-            >
-              <Grid<EmojiGridData>
-                gridRef={gridRef}
-                columnCount={columnCount}
-                columnWidth={columnWidth}
-                rowCount={rowCount}
-                rowHeight={CELL_SIZE}
-                defaultHeight={dimensions.height}
-                defaultWidth={dimensions.width}
-                className="scrollbar-win11"
-                style={{ overflowX: 'hidden', overflowY: 'scroll' }}
-                cellProps={{
-                  emojis: filteredEmojis,
-                  onSelect: handleSelect,
-                  onHover: setHoveredEmoji,
-                  focusedIndex: mainFocusedIndex,
-                  ringActive: activeGrid === 'main',
-                  onKeyDown: handleMainGridKeyDown,
-                  onItemFocus: (index: number) => {
-                    setActiveGrid('main')
-                    setMainFocusedIndex(index)
-                  },
-                  columnCount,
-                  columnWidth,
-                }}
-                cellComponent={EmojiGridCell}
+            {/* Recent emojis (only show when not searching) */}
+            {!searchQuery && recentEmojis.length > 0 && (
+              <div className="px-3 pb-2 flex-shrink-0">
+                <div className="mb-1.5">
+                  <SectionHeader icon={<Clock size={12} />} label="Recently used" />
+                </div>
+                <div
+                  ref={recentGridRef}
+                  className="flex flex-wrap gap-1"
+                  role="grid"
+                  aria-label="Recently used emojis"
+                >
+                  {recentEmojis.slice(0, 16).map((emoji, index) => (
+                    <div key={`recent-${emoji.char}`} className="w-8 h-8">
+                      <EmojiCell
+                        emoji={emoji}
+                        onSelect={handleSelect}
+                        onHover={setHoveredEmoji}
+                        tabIndex={index === recentFocusedIndex ? 0 : -1}
+                        isFocused={activeGrid === 'recent' && index === recentFocusedIndex}
+                        data-recent-index={index}
+                        onKeyDown={(e) => handleRecentKeyDown(e, index)}
+                        onItemFocus={() => {
+                          setActiveGrid('recent')
+                          setRecentFocusedIndex(index)
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Category pills */}
+            {!searchQuery && (
+              <CategoryStrip
+                categories={categories}
+                selectedCategory={selectedCategory}
+                onSelectCategory={handleCategorySelect}
+                focusedIndex={categoryFocusedIndex}
+                setFocusedIndex={setCategoryFocusedIndex}
+                isDark={isDark}
+                opacity={opacity}
               />
-            </div>
+            )}
+          </>
+        }
+        footer={
+          hoveredEmoji ? (
+            <>
+              <span className="text-xl">{hoveredEmoji.char}</span>
+              <span className="text-xs dark:text-win11-text-secondary text-win11Light-text-secondary truncate">
+                {hoveredEmoji.name}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs dark:text-win11-text-tertiary text-win11Light-text-secondary">
+              Press Enter to insert
+            </span>
           )
-        )}
+        }
+      >
+        {/* Emoji grid */}
+        <div className="h-full w-full" ref={containerRef}>
+          {filteredEmojis.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full py-8">
+              <p className="text-sm dark:text-win11-text-secondary text-win11Light-text-secondary">
+                No emojis found
+              </p>
+            </div>
+          ) : (
+            dimensions.width > 0 &&
+            dimensions.height > 0 && (
+              <div
+                ref={mainGridContainerRef}
+                role="grid"
+                aria-label="Emoji grid"
+                style={{ height: dimensions.height }}
+              >
+                <Grid<EmojiGridData>
+                  gridRef={gridRef}
+                  columnCount={columnCount}
+                  columnWidth={columnWidth}
+                  rowCount={rowCount}
+                  rowHeight={CELL_SIZE}
+                  defaultHeight={dimensions.height}
+                  defaultWidth={dimensions.width}
+                  className="scrollbar-win11"
+                  style={{ overflowX: 'hidden', overflowY: 'scroll' }}
+                  cellProps={{
+                    emojis: filteredEmojis,
+                    onSelect: handleSelect,
+                    onHover: setHoveredEmoji,
+                    focusedIndex: mainFocusedIndex,
+                    ringActive: activeGrid === 'main',
+                    onKeyDown: handleMainGridKeyDown,
+                    onItemFocus: (index: number) => {
+                      setActiveGrid('main')
+                      setMainFocusedIndex(index)
+                    },
+                    columnCount,
+                    columnWidth,
+                  }}
+                  cellComponent={EmojiGridCell}
+                />
+              </div>
+            )
+          )}
         </div>
       </PickerLayout>
     </div>

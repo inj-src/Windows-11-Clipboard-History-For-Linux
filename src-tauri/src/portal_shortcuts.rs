@@ -10,6 +10,7 @@ use crate::linux_shortcut_manager;
 use crate::session;
 use futures_lite::StreamExt;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use zbus::message::Type;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
@@ -26,6 +27,9 @@ const KEY_RELEASE_DELAY: Duration = Duration::from_millis(500);
 /// While a shortcut is held, GNOME activates it again at the keyboard's repeat
 /// rate. Presses closer together than this, without a release, are repeats.
 const REPEAT_WINDOW: Duration = Duration::from_secs(1);
+
+/// Whether the portal currently delivers the shortcuts.
+static ACTIVE: AtomicBool = AtomicBool::new(false);
 
 type Options<'a> = HashMap<&'a str, Value<'a>>;
 
@@ -91,10 +95,22 @@ fn is_gnome() -> bool {
         .any(|name| name.eq_ignore_ascii_case("gnome"))
 }
 
+/// Custom shortcuts must not be registered while this is true: they would take
+/// the same keys and open the popup without focus.
+pub fn is_active() -> bool {
+    ACTIVE.load(Ordering::Relaxed)
+}
+
 /// Binds the shortcuts and calls `on_event` for every press and release. Does
 /// nothing outside GNOME on Wayland. Returns when the shortcuts were not approved
 /// or the portal cannot be used.
-pub async fn run(mut on_event: impl FnMut(Event)) -> zbus::Result<()> {
+pub async fn run(on_event: impl FnMut(Event)) -> zbus::Result<()> {
+    let result = listen(on_event).await;
+    ACTIVE.store(false, Ordering::Relaxed);
+    result
+}
+
+async fn listen(mut on_event: impl FnMut(Event)) -> zbus::Result<()> {
     if !session::is_wayland() || !is_gnome() {
         return Ok(());
     }
@@ -146,6 +162,7 @@ pub async fn run(mut on_event: impl FnMut(Event)) -> zbus::Result<()> {
         tokio::time::sleep(KEY_RELEASE_DELAY).await;
         bind(&connection).await?;
     }
+    ACTIVE.store(true, Ordering::Relaxed);
     println!("[Portal] Global shortcuts are active");
 
     let mut held = HeldKey::default();
